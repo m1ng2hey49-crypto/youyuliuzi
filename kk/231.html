@@ -1,0 +1,2082 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>HOME — A Place to Return</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #030408;
+      font-family: "Courier New", Courier, monospace;
+      color: #c8d4e6;
+      touch-action: manipulation;
+    }
+
+    #stage-container {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, #080c14 0%, #020305 100%);
+      overflow: hidden;
+    }
+
+    canvas#pixel-canvas {
+      display: block;
+      image-rendering: -moz-crisp-edges;
+      image-rendering: -webkit-crisp-edges;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      box-shadow: 0 0 80px rgba(0, 0, 0, 0.96);
+      cursor: default;
+    }
+
+    #intro-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 4, 8, 0.95);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      transition: opacity 1s ease, visibility 1s ease;
+      cursor: pointer;
+    }
+
+    #intro-overlay.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .intro-title {
+      font-size: clamp(20px, 3vw, 30px);
+      letter-spacing: 9px;
+      color: #d6e0f0;
+      margin-bottom: 12px;
+      text-shadow: 0 0 14px rgba(120, 150, 200, 0.28);
+    }
+
+    .intro-sub {
+      font-size: clamp(11px, 1.4vw, 13px);
+      letter-spacing: 3px;
+      color: #5d6d87;
+      margin-bottom: 34px;
+    }
+
+    .intro-btn {
+      padding: 10px 28px;
+      border: 1px solid #35445e;
+      background: rgba(12, 17, 28, 0.92);
+      color: #aec0de;
+      font-family: inherit;
+      font-size: 12px;
+      letter-spacing: 4px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+    }
+
+    .intro-btn:hover {
+      border-color: #7793c2;
+      color: #ffffff;
+      background: rgba(22, 31, 48, 0.96);
+    }
+
+    #audio-dock {
+      position: fixed;
+      right: 16px;
+      bottom: 14px;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      opacity: 0.5;
+      transition: opacity 0.3s ease;
+      background: rgba(7, 10, 16, 0.78);
+      padding: 5px 8px;
+      border: 1px solid rgba(65, 84, 118, 0.35);
+    }
+
+    #audio-dock:hover {
+      opacity: 0.95;
+    }
+
+    #mute-btn {
+      background: none;
+      border: none;
+      color: #a1b5d4;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+    }
+
+    #vol-slider {
+      width: 54px;
+      height: 3px;
+      -webkit-appearance: none;
+      appearance: none;
+      background: #27334a;
+      outline: none;
+      cursor: pointer;
+    }
+
+    #vol-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 8px;
+      height: 8px;
+      background: #92add9;
+      cursor: pointer;
+    }
+
+    #hint-pill {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 11px;
+      letter-spacing: 2px;
+      color: rgba(186, 206, 235, 0.75);
+      pointer-events: none;
+      z-index: 20;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      text-shadow: 0 1px 4px #000;
+      white-space: nowrap;
+    }
+
+    #hint-pill.visible {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 外部音频替换接口（如填入合法授权音轨路径，将自动优先播放） -->
+  <audio id="ext-bgm" loop preload="auto" src=""></audio>
+  <audio id="ext-guitar" loop preload="auto" src=""></audio>
+
+  <div id="intro-overlay">
+    <div class="intro-title">HOME</div>
+    <div class="intro-sub">A PLACE TO RETURN · 02:14 AM</div>
+    <button class="intro-btn" id="start-btn">ENTER THE NIGHT</button>
+  </div>
+
+  <div id="stage-container">
+    <canvas id="pixel-canvas"></canvas>
+  </div>
+
+  <div id="hint-pill"></div>
+
+  <div id="audio-dock" title="Sound Control">
+    <button id="mute-btn" aria-label="Toggle Sound">
+      <svg id="icon-sound-on" width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+        <path d="M2 5h3l4-3v12l-4-3H2V5zm9.5 3c0-1.1-.6-2.1-1.5-2.6v5.2c.9-.5 1.5-1.5 1.5-2.6zm-1.5-5.3v1.5c1.7.7 3 2.3 3 3.8s-1.3 3.1-3 3.8v1.5c2.5-.8 4.5-3 4.5-5.3s-2-4.5-4.5-5.3z"/>
+      </svg>
+      <svg id="icon-sound-off" width="14" height="14" viewBox="0 0 16 16" fill="currentColor" style="display:none;">
+        <path d="M2 5h3l4-3v12l-4-3H2V5zm11.3 3l1.7-1.7-1-1L12.3 7l-1.7-1.7-1 1L11.3 8l-1.7 1.7 1 1 1.7-1.7 1.7 1.7 1-1L13.3 8z"/>
+      </svg>
+    </button>
+    <input type="range" id="vol-slider" min="0" max="1" step="0.02" value="0.65" />
+  </div>
+
+<script>
+(() => {
+  // ============================================================================
+  // 1. 640x360 精细像素画布
+  // ============================================================================
+  const W = 640;
+  const H = 360;
+  const canvas = document.getElementById('pixel-canvas');
+  const ctx = canvas.getContext('2d', { alpha: false });
+  canvas.width = W;
+  canvas.height = H;
+
+  const offCanvas = document.createElement('canvas');
+  offCanvas.width = W;
+  offCanvas.height = H;
+  const octx = offCanvas.getContext('2d', { alpha: false });
+
+  function resizeCanvas() {
+    const sw = window.innerWidth;
+    const sh = window.innerHeight;
+    const targetRatio = W / H;
+    const screenRatio = sw / sh;
+    let drawW, drawH;
+    if (screenRatio > targetRatio) {
+      drawH = sh;
+      drawW = Math.floor(sh * targetRatio);
+    } else {
+      drawW = sw;
+      drawH = Math.floor(sw / targetRatio);
+    }
+    canvas.style.width = drawW + 'px';
+    canvas.style.height = drawH + 'px';
+  }
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  // ============================================================================
+  // 2. 声音引擎：This Place Is a Shelter 氛围钢琴 + Sadako (Capo 3 降速版) + 环境声
+  // ============================================================================
+  class NightAudioEngine {
+    constructor() {
+      this.ctx = null;
+      this.masterGain = null;
+      this.bgmGain = null;
+      this.guitarGain = null;
+      this.ambientGain = null;
+      this.ambientFilter = null;
+      this.started = false;
+      this.muted = false;
+      this.volume = 0.65;
+      this.mode = 'bgm';
+
+      this.extBgm = document.getElementById('ext-bgm');
+      this.extGuitar = document.getElementById('ext-guitar');
+      this.useExtBgm = !!(this.extBgm && this.extBgm.getAttribute('src'));
+      this.useExtGuitar = !!(this.extGuitar && this.extGuitar.getAttribute('src'));
+
+      this.bgmTimer = null;
+      this.guitarTimer = null;
+      this.bgmStep = 0;
+      this.guitarStep = 0;
+    }
+
+    init() {
+      if (!this.started) {
+        this.started = true;
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        this.ctx = new AudioCtx();
+
+        this.masterGain = this.ctx.createGain();
+        this.masterGain.gain.setValueAtTime(0.001, this.ctx.currentTime);
+        this.masterGain.gain.exponentialRampToValueAtTime(this.muted ? 0.0001 : this.volume, this.ctx.currentTime + 1.8);
+        this.masterGain.connect(this.ctx.destination);
+
+        this.bgmGain = this.ctx.createGain();
+        this.bgmGain.gain.setValueAtTime(0.85, this.ctx.currentTime);
+        this.bgmGain.connect(this.masterGain);
+
+        this.guitarGain = this.ctx.createGain();
+        this.guitarGain.gain.setValueAtTime(0.0001, this.ctx.currentTime);
+        this.guitarGain.connect(this.masterGain);
+
+        this.ambientGain = this.ctx.createGain();
+        this.ambientGain.gain.setValueAtTime(0.24, this.ctx.currentTime);
+        this.ambientGain.connect(this.masterGain);
+
+        this.startAmbientSound();
+
+        if (this.useExtBgm) {
+          this.extBgm.volume = this.muted ? 0 : this.volume * 0.85;
+          this.extBgm.play().catch(() => {});
+        } else {
+          this.startShelterSynth();
+        }
+
+        if (this.useExtGuitar) {
+          this.extGuitar.volume = 0;
+        }
+      }
+      this.resumeIfNeeded();
+    }
+
+    resumeIfNeeded() {
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+      if (this.started && !this.muted) {
+        if (this.useExtBgm && this.mode === 'bgm' && this.extBgm.paused) {
+          this.extBgm.play().catch(() => {});
+        }
+        if (this.useExtGuitar && this.mode === 'guitar' && this.extGuitar.paused) {
+          this.extGuitar.play().catch(() => {});
+        }
+      }
+    }
+
+    setWindowOpenLevel(openRatio) {
+      if (!this.started || !this.ambientGain || !this.ambientFilter || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      this.ambientGain.gain.setTargetAtTime(0.24 + openRatio * 0.22, now, 0.4);
+      this.ambientFilter.frequency.setTargetAtTime(180 + openRatio * 180, now, 0.4);
+    }
+
+    setVolume(val) {
+      this.volume = Math.max(0, Math.min(1, val));
+      if (!this.started || !this.ctx) return;
+      const target = this.muted ? 0.0001 : Math.max(0.0001, this.volume);
+      this.masterGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.12);
+      if (this.useExtBgm) {
+        this.extBgm.volume = this.muted ? 0 : (this.mode === 'bgm' ? this.volume * 0.85 : this.volume * 0.1);
+      }
+      if (this.useExtGuitar) {
+        this.extGuitar.volume = this.muted ? 0 : (this.mode === 'guitar' ? this.volume * 0.95 : 0);
+      }
+    }
+
+    toggleMute() {
+      this.muted = !this.muted;
+      this.setVolume(this.volume);
+      if (!this.muted) this.resumeIfNeeded();
+      return this.muted;
+    }
+
+    switchMode(newMode) {
+      if (!this.started || !this.ctx) return;
+      this.resumeIfNeeded();
+      if (this.mode === newMode) return;
+      this.mode = newMode;
+      const now = this.ctx.currentTime;
+
+      if (newMode === 'guitar') {
+        this.bgmGain.gain.cancelScheduledValues(now);
+        this.bgmGain.gain.setTargetAtTime(0.05, now, 0.6);
+
+        this.guitarGain.gain.cancelScheduledValues(now);
+        this.guitarGain.gain.setTargetAtTime(0.95, now, 0.45);
+
+        if (this.useExtBgm) {
+          this.fadeHtmlAudio(this.extBgm, this.muted ? 0 : this.volume * 0.08, 1000);
+        }
+        if (this.useExtGuitar) {
+          this.extGuitar.play().catch(() => {});
+          this.fadeHtmlAudio(this.extGuitar, this.muted ? 0 : this.volume * 0.95, 1000);
+        } else {
+          this.startSadakoGuitar();
+        }
+      } else {
+        this.guitarGain.gain.cancelScheduledValues(now);
+        this.guitarGain.gain.setTargetAtTime(0.0001, now, 0.4);
+
+        this.bgmGain.gain.cancelScheduledValues(now);
+        this.bgmGain.gain.setTargetAtTime(0.85, now, 0.7);
+
+        if (this.guitarTimer) {
+          clearInterval(this.guitarTimer);
+          this.guitarTimer = null;
+        }
+        if (this.useExtGuitar) {
+          this.fadeHtmlAudio(this.extGuitar, 0, 800, () => this.extGuitar.pause());
+        }
+        if (this.useExtBgm) {
+          this.fadeHtmlAudio(this.extBgm, this.muted ? 0 : this.volume * 0.85, 1000);
+        }
+      }
+    }
+
+    fadeHtmlAudio(el, targetVol, durationMs, onDone) {
+      const steps = 16;
+      const startVol = el.volume;
+      const diff = targetVol - startVol;
+      let count = 0;
+      const iv = setInterval(() => {
+        count++;
+        el.volume = Math.max(0, Math.min(1, startVol + (diff * count) / steps));
+        if (count >= steps) {
+          clearInterval(iv);
+          if (onDone) onDone();
+        }
+      }, durationMs / steps);
+    }
+
+    playWeChatPing() {
+      if (!this.started || this.muted || !this.ctx) return;
+      this.resumeIfNeeded();
+      const now = this.ctx.currentTime;
+      [880, 1174.66].forEach((freq, idx) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + idx * 0.075);
+        gain.gain.setValueAtTime(0.001, now + idx * 0.075);
+        gain.gain.linearRampToValueAtTime(0.15, now + idx * 0.075 + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + idx * 0.075 + 0.24);
+        osc.connect(gain);
+        gain.connect(this.masterGain);
+        osc.start(now + idx * 0.075);
+        osc.stop(now + idx * 0.075 + 0.26);
+      });
+    }
+
+    playWindowSlide() {
+      if (!this.started || this.muted || !this.ctx) return;
+      this.resumeIfNeeded();
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const filter = this.ctx.createBiquadFilter();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(115, now);
+      osc.frequency.linearRampToValueAtTime(145, now + 0.18);
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(260, now);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.08, now + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.25);
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(now);
+      osc.stop(now + 0.26);
+    }
+
+    startAmbientSound() {
+      const bufferSize = this.ctx.sampleRate * 4;
+      const noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+      const output = noiseBuffer.getChannelData(0);
+      let lastOut = 0.0;
+      for (let i = 0; i < bufferSize; i++) {
+        const white = Math.random() * 2 - 1;
+        output[i] = (lastOut + 0.02 * white) / 1.02;
+        lastOut = output[i];
+        output[i] *= 2.5;
+      }
+      const whiteNoise = this.ctx.createBufferSource();
+      whiteNoise.buffer = noiseBuffer;
+      whiteNoise.loop = true;
+
+      this.ambientFilter = this.ctx.createBiquadFilter();
+      this.ambientFilter.type = 'lowpass';
+      this.ambientFilter.frequency.setValueAtTime(180, this.ctx.currentTime);
+
+      whiteNoise.connect(this.ambientFilter);
+      this.ambientFilter.connect(this.ambientGain);
+      whiteNoise.start();
+    }
+
+    startShelterSynth() {
+      const progression = [
+        { bass: 87.31, notes: [261.63, 311.13, 415.30, 523.25] },
+        { bass: 69.30, notes: [261.63, 349.23, 415.30, 466.16] },
+        { bass: 103.83, notes: [261.63, 311.13, 392.00, 466.16] },
+        { bass: 77.78, notes: [233.08, 311.13, 392.00, 466.16] }
+      ];
+
+      const playFeltNote = (freq, dur, vol, isPad = false) => {
+        if (!this.ctx || this.ctx.state !== 'running') return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const osc2 = this.ctx.createOscillator();
+        const filter = this.ctx.createBiquadFilter();
+        const gain = this.ctx.createGain();
+
+        osc.type = isPad ? 'sine' : 'triangle';
+        osc2.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        osc2.frequency.setValueAtTime(freq * 1.0015, now);
+
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(isPad ? 420 : 760, now);
+        filter.frequency.exponentialRampToValueAtTime(220, now + dur);
+
+        gain.gain.setValueAtTime(0.0005, now);
+        gain.gain.linearRampToValueAtTime(vol, now + (isPad ? 1.2 : 0.06));
+        gain.gain.exponentialRampToValueAtTime(0.0005, now + dur);
+
+        osc.connect(filter);
+        osc2.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.bgmGain);
+
+        osc.start(now);
+        osc2.start(now);
+        osc.stop(now + dur + 0.1);
+        osc2.stop(now + dur + 0.1);
+      };
+
+      const tick = () => {
+        if (!this.started) return;
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+        const bar = Math.floor(this.bgmStep / 4) % progression.length;
+        const beat = this.bgmStep % 4;
+        const chord = progression[bar];
+        if (beat === 0) {
+          playFeltNote(chord.bass, 4.8, 0.15, true);
+          playFeltNote(chord.notes[0], 4.2, 0.08, true);
+        }
+        playFeltNote(chord.notes[beat], 2.8, 0.11, false);
+        if (beat === 2 && bar % 2 === 1) {
+          setTimeout(() => playFeltNote(chord.notes[3] * 1.5, 2.2, 0.06, false), 550);
+        }
+        this.bgmStep++;
+      };
+
+      tick();
+      this.bgmTimer = setInterval(tick, 1250);
+    }
+
+    // End 演奏《Sadako》变调夹夹 3 品（Capo 3 降速版）
+    startSadakoGuitar() {
+      if (this.guitarTimer) clearInterval(this.guitarTimer);
+      this.guitarStep = 0;
+      const capoShift = Math.pow(2, 3 / 12);
+
+      const sequence = [
+        { bass: 110.00, mel: 329.63, dur: 2.6 },
+        { bass: null,   mel: 261.63, dur: 1.6 },
+        { bass: null,   mel: 329.63, dur: 1.6 },
+        { bass: null,   mel: 392.00, dur: 2.2 },
+        { bass: null,   mel: 349.23, dur: 2.0 },
+        { bass: null,   mel: 329.63, dur: 2.4 },
+
+        { bass: 87.31,  mel: 293.66, dur: 2.6 },
+        { bass: null,   mel: 220.00, dur: 1.6 },
+        { bass: null,   mel: 261.63, dur: 1.8 },
+        { bass: null,   mel: 329.63, dur: 2.4 },
+        { bass: null,   mel: 293.66, dur: 1.8 },
+        { bass: null,   mel: 261.63, dur: 2.4 },
+
+        { bass: 130.81, mel: 246.94, dur: 2.6 },
+        { bass: null,   mel: 196.00, dur: 1.6 },
+        { bass: null,   mel: 261.63, dur: 2.0 },
+        { bass: null,   mel: 293.66, dur: 2.2 },
+        { bass: null,   mel: 329.63, dur: 2.6 },
+        { bass: null,   mel: 293.66, dur: 1.8 },
+
+        { bass: 123.47, mel: 261.63, dur: 2.6 },
+        { bass: null,   mel: 196.00, dur: 1.6 },
+        { bass: null,   mel: 246.94, dur: 2.2 },
+        { bass: 82.41,  mel: 220.00, dur: 2.8 },
+        { bass: null,   mel: 196.00, dur: 2.2 },
+        { bass: null,   mel: 164.81, dur: 3.0 }
+      ];
+
+      const pluckString = (baseFreq, dur, isBass) => {
+        if (!this.ctx || this.mode !== 'guitar' || this.ctx.state !== 'running') return;
+        const freq = baseFreq * capoShift;
+        const now = this.ctx.currentTime;
+
+        const osc1 = this.ctx.createOscillator();
+        const osc2 = this.ctx.createOscillator();
+        const osc3 = this.ctx.createOscillator();
+        const filter = this.ctx.createBiquadFilter();
+        const env = this.ctx.createGain();
+
+        osc1.type = 'triangle';
+        osc2.type = 'sine';
+        osc3.type = 'sawtooth';
+
+        osc1.frequency.setValueAtTime(freq, now);
+        osc2.frequency.setValueAtTime(freq * 2, now);
+        osc3.frequency.setValueAtTime(freq, now);
+
+        const g2 = this.ctx.createGain();
+        const g3 = this.ctx.createGain();
+        g2.gain.setValueAtTime(isBass ? 0.18 : 0.25, now);
+        g3.gain.setValueAtTime(0.06, now);
+
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(isBass ? 950 : 1850, now);
+        filter.frequency.exponentialRampToValueAtTime(isBass ? 240 : 420, now + dur * 0.7);
+
+        const peak = isBass ? 0.22 : 0.19;
+        env.gain.setValueAtTime(0.0005, now);
+        env.gain.linearRampToValueAtTime(peak, now + 0.018);
+        env.gain.exponentialRampToValueAtTime(peak * 0.45, now + 0.35);
+        env.gain.exponentialRampToValueAtTime(0.0004, now + dur);
+
+        osc1.connect(filter);
+        osc2.connect(g2);
+        g2.connect(filter);
+        osc3.connect(g3);
+        g3.connect(filter);
+
+        filter.connect(env);
+        env.connect(this.guitarGain);
+
+        osc1.start(now);
+        osc2.start(now);
+        osc3.start(now);
+        osc1.stop(now + dur + 0.05);
+        osc2.stop(now + dur + 0.05);
+        osc3.stop(now + dur + 0.05);
+      };
+
+      const stepFn = () => {
+        if (this.mode !== 'guitar') return;
+        const ev = sequence[this.guitarStep % sequence.length];
+        if (ev.bass) pluckString(ev.bass, ev.dur * 1.25, true);
+        if (ev.mel) {
+          setTimeout(() => pluckString(ev.mel, ev.dur, false), ev.bass ? 16 : 0);
+        }
+        this.guitarStep++;
+      };
+
+      stepFn();
+      this.guitarTimer = setInterval(stepFn, 680);
+    }
+  }
+
+  const audio = new NightAudioEngine();
+
+  // ============================================================================
+  // 3. 更矮层高 + 更小窗户 + 逐帧动画状态机 (640x360)
+  // ============================================================================
+  const state = {
+    sceneMode: 'room', // 'room' | 'laptop' | 'tickets' | 'guitar'
+    time: 0,
+    lastTs: 0,
+    camX: 320,
+    camY: 196,
+    camZoom: 1.0,
+    targetCamX: 320,
+    targetCamY: 196,
+    targetCamZoom: 1.0,
+
+    laptopOverlayAlpha: 0,
+
+    // 逐帧吉他动作进度 (0 = 静坐靠墙/烟在手，吉他斜靠床边；1 = 抱琴拨弦演奏)
+    guitarAnim: 0,
+    isPlayingGuitar: false,
+
+    windowOpen: false,
+    windowOpenProgress: 0,
+
+    tickets: [],
+    ticketSpawnTimer: 0,
+
+    cars: [],
+    carTimer: 2.0,
+    pedestrians: [],
+    aptWindowStates: [],
+
+    smokeParticles: [],
+    smokeTimer: 0,
+    cigLit: 1.0,
+
+    windPhase: 0,
+    gustStrength: 0,
+    hoverTarget: null
+  };
+
+  // 层高进一步压低，空间紧凑压抑，凸显深夜孤独与忧伤
+  const ceilingY = 104;
+  const roomFloorY = 286;
+  const roomLeft = 152;
+  const roomRight = 488;
+
+  // 窗户进一步缩小 (96 x 88)
+  const winX = 198;
+  const winY = 118;
+  const winW = 96;
+  const winH = 88;
+
+  function initStreetLife() {
+    state.pedestrians = [
+      { x: 208, y: 199, speed: 3.1, dir: 1, color: '#39465e', umbrella: true },
+      { x: 274, y: 200, speed: -2.5, dir: -1, color: '#544659', umbrella: false },
+      { x: 279, y: 200, speed: -2.5, dir: -1, color: '#425566', umbrella: false }
+    ];
+
+    for (let i = 0; i < 30; i++) {
+      state.aptWindowStates.push({
+        lit: Math.random() > 0.45,
+        flickerTimer: 6 + Math.random() * 18,
+        activity: Math.floor(Math.random() * 3)
+      });
+    }
+  }
+  initStreetLife();
+
+  const hitboxes = {
+    window: { x: winX,  y: winY,  w: winW, h: winH, label: 'WINDOW (OPEN / CLOSE)' },
+    boy:    { x: 176, y: 196, w: 62,   h: 76,   label: 'MEMORIES' },
+    guitar: { x: 288, y: 204, w: 38,   h: 82,   label: 'GUITAR' },
+    laptop: { x: 356, y: 218, w: 54,   h: 40,   label: 'LAPTOP' }
+  };
+
+  // ============================================================================
+  // 4. 像素绘图辅助函数
+  // ============================================================================
+  function px(x, y, w, h, color) {
+    octx.fillStyle = color;
+    octx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  }
+
+  function pDot(x, y, color) {
+    octx.fillStyle = color;
+    octx.fillRect(Math.round(x), Math.round(y), 1, 1);
+  }
+
+  // 绘制思念机票 (TO: HOME)
+  function drawPixelTicket(t) {
+    octx.save();
+    octx.translate(Math.round(t.x), Math.round(t.y));
+    octx.rotate(t.angle);
+    octx.scale(t.scale, t.scale);
+    octx.globalAlpha = Math.max(0, Math.min(1, t.alpha));
+
+    const w = 64;
+    const h = 28;
+    const hw = 32;
+    const hh = 14;
+
+    octx.fillStyle = 'rgba(3, 5, 10, 0.65)';
+    octx.fillRect(-hw + 2, -hh + 2, w + 1, h + 1);
+    octx.fillStyle = '#07090f';
+    octx.fillRect(-hw - 1, -hh - 1, w + 2, h + 2);
+
+    octx.fillStyle = '#dce3ee';
+    octx.fillRect(-hw, -hh, w, h);
+
+    octx.fillStyle = '#22385c';
+    octx.fillRect(-hw, -hh, w, 5);
+
+    const stubX = -hw + 44;
+    octx.fillStyle = '#8fa1bd';
+    for (let yy = -hh + 6; yy < hh - 1; yy += 2) {
+      octx.fillRect(stubX, yy, 1, 1);
+    }
+    octx.fillStyle = '#07090f';
+    octx.fillRect(stubX - 1, -hh, 3, 1);
+    octx.fillRect(stubX - 1, hh - 1, 3, 1);
+
+    octx.fillStyle = '#1b283d';
+    octx.fillRect(-hw + 5, -hh + 9, 12, 2);
+    octx.fillRect(-hw + 5, -hh + 13, 9, 1);
+
+    octx.fillStyle = '#365e99';
+    octx.fillRect(-hw + 21, -hh + 10, 8, 1);
+    octx.fillRect(-hw + 24, -hh + 8, 2, 5);
+
+    octx.fillStyle = '#a8363a';
+    octx.fillRect(-hw + 32, -hh + 8, 10, 6);
+    octx.fillStyle = '#f5f8fc';
+    octx.fillRect(-hw + 33, -hh + 10, 1, 2);
+    octx.fillRect(-hw + 35, -hh + 10, 2, 2);
+    octx.fillRect(-hw + 38, -hh + 10, 3, 2);
+
+    octx.fillStyle = '#2d3b52';
+    for (let bx = -hw + 5; bx < stubX - 4; bx += 2) {
+      octx.fillRect(bx, hh - 7, 1, (bx % 4 === 0) ? 5 : 3);
+    }
+
+    octx.fillStyle = '#475978';
+    octx.fillRect(stubX + 3, -hh + 9, 13, 2);
+    octx.fillRect(stubX + 3, -hh + 13, 9, 1);
+    octx.fillRect(stubX + 3, hh - 7, 14, 4);
+
+    octx.restore();
+  }
+
+  // ============================================================================
+  // 5. 墙面日历 + 红圈日期 + “回家！”手写字（“家”字结构清晰）
+  // ============================================================================
+  function drawWallCalendar(cx, cy) {
+    const w = 34;
+    const h = 42;
+
+    px(cx + 2, cy + 2, w, h, 'rgba(2, 4, 8, 0.55)');
+    px(cx - 1, cy - 1, w + 2, h + 2, '#07090f');
+
+    px(cx, cy, w, h, '#c4cddc');
+    px(cx + w - 4, cy, 4, h, '#a7b3c7');
+
+    px(cx, cy, w, 7, '#26344d');
+    pDot(cx + 9, cy + 2, '#07090f');
+    pDot(cx + 24, cy + 2, '#07090f');
+
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 6; c++) {
+        const dx = cx + 4 + c * 4;
+        const dy = cy + 11 + r * 4;
+        px(dx, dy, 2, 2, '#4a5568');
+      }
+    }
+
+    // 红圈圈出日期
+    const circX = cx + 15;
+    const circY = cy + 14;
+    px(circX, circY, 5, 1, '#d9383a');
+    px(circX, circY + 4, 5, 1, '#d9383a');
+    px(circX, circY, 1, 5, '#d9383a');
+    px(circX + 4, circY, 1, 5, '#d9383a');
+
+    // 下方手写字：“回家！”（“家”字笔画清晰：宝盖头 + 弯钩/撇捺 + 竖弯钩）
+    const hx = cx + 1;
+    const hy = cy + 31;
+    // “回”
+    px(hx + 1, hy, 1, 7, '#1d2430');
+    px(hx + 1, hy, 6, 1, '#1d2430');
+    px(hx + 7, hy + 1, 1, 6, '#1d2430');
+    px(hx + 1, hy + 7, 7, 1, '#1d2430');
+    px(hx + 3, hy + 2, 3, 1, '#1d2430');
+    px(hx + 3, hy + 2, 1, 3, '#1d2430');
+    px(hx + 3, hy + 5, 3, 1, '#1d2430');
+
+    // “家” (清晰辨识的宝盖头 + 中横 + 竖钩 + 左撇 + 右捺/弯钩)
+    const jx = hx + 11;
+    pDot(jx + 3, hy - 1, '#1a202c');      // 上点
+    px(jx, hy + 1, 8, 1, '#1a202c');      // 宝盖头横
+    pDot(jx, hy + 2, '#1a202c');        // 宝盖头左钩
+    px(jx + 1, hy + 3, 6, 1, '#1a202c');  // 内部横
+    px(jx + 4, hy + 2, 1, 6, '#1a202c');  // 中竖
+    pDot(jx + 3, hy + 4, '#1a202c');      // 左斜撇
+    pDot(jx + 2, hy + 5, '#1a202c');
+    pDot(jx + 1, hy + 6, '#1a202c');
+    pDot(jx + 5, hy + 5, '#1a202c');      // 右弯捺
+    pDot(jx + 6, hy + 6, '#1a202c');
+    pDot(jx + 7, hy + 7, '#1a202c');
+
+    // “！”
+    const ex = jx + 10;
+    px(ex, hy, 1, 5, '#b83234');
+    pDot(ex, hy + 7, '#b83234');
+  }
+
+  // ============================================================================
+  // 6. 夹杂纸张的书堆 + 地板散落书籍与纸张 + 篮球 + 乱放的棒球服
+  // ============================================================================
+  function drawMessyProps(roomFloorY) {
+    const bx = 408;
+    const by = roomFloorY - 22;
+
+    // --- 1. 右下角落堆积的书籍，中间夹杂着几张白/灰纸张 ---
+    px(bx - 1, by + 15, 29, 7, '#07090f');
+    px(bx, by + 16, 27, 5, '#253550');
+    px(bx + 2, by + 17, 23, 3, '#b5c0d1');
+
+    // 夹在书缝中露出的纸张页角（右上与右侧伸出）
+    px(bx + 25, by + 14, 7, 2, '#07090f');
+    px(bx + 25, by + 14, 6, 1, '#d8e0ed');
+    px(bx + 26, by + 11, 6, 2, '#d8e0ed');
+
+    // 中层书本
+    px(bx + 1, by + 9, 25, 6, '#07090f');
+    px(bx + 2, by + 10, 23, 4, '#542a28');
+    px(bx + 4, by + 11, 19, 2, '#c4bba9');
+
+    // 夹在书堆中部的折角纸张
+    px(bx + 1, by + 7, 8, 2, '#cdd6e6');
+    pDot(bx + 8, by + 6, '#cdd6e6');
+
+    // 顶层小书
+    px(bx + 4, by + 3, 18, 5, '#07090f');
+    px(bx + 5, by + 4, 16, 3, '#29423a');
+    px(bx + 6, by + 5, 14, 1, '#9baea6');
+
+    // --- 2. 书堆旁边的篮球 ---
+    const ballX = bx + 33;
+    const ballY = by + 8;
+    px(ballX - 1, ballY + 13, 16, 2, 'rgba(2, 4, 8, 0.7)');
+    px(ballX + 2, ballY - 1, 10, 16, '#07090f');
+    px(ballX, ballY + 1, 14, 12, '#07090f');
+    px(ballX - 1, ballY + 3, 16, 8, '#07090f');
+
+    px(ballX + 2, ballY, 10, 14, '#964e20');
+    px(ballX + 1, ballY + 2, 12, 10, '#ab5a26');
+    px(ballX, ballY + 4, 14, 6, '#ab5a26');
+    px(ballX + 2, ballY + 1, 5, 4, '#c77034');
+    px(ballX + 1, ballY + 3, 4, 4, '#c77034');
+    pDot(ballX + 3, ballY + 2, '#de8e54');
+
+    px(ballX, ballY + 7, 14, 1, '#291509');
+    px(ballX + 7, ballY, 1, 14, '#291509');
+    pDot(ballX + 3, ballY + 2, '#291509');
+    pDot(ballX + 2, ballY + 3, '#291509');
+    pDot(ballX + 3, ballY + 11, '#291509');
+    pDot(ballX + 10, ballY + 2, '#291509');
+    pDot(ballX + 11, ballY + 3, '#291509');
+    pDot(ballX + 10, ballY + 11, '#291509');
+
+    // --- 3. 地板上散落的书本与纸张（显得乱一些） ---
+    // 散落书本 A (平摊在床前偏右地板)
+    px(312, roomFloorY + 6, 15, 4, '#07090f');
+    px(313, roomFloorY + 7, 13, 2, '#3b2838');
+    px(314, roomFloorY + 9, 11, 1, '#b8c0ce');
+
+    // 散落书本 B (斜靠/散落在书桌下侧地板)
+    px(344, roomFloorY + 13, 14, 4, '#07090f');
+    px(345, roomFloorY + 14, 12, 2, '#26384d');
+
+    // 散落纸张 1 (靠近床脚地板)
+    px(262, roomFloorY + 9, 9, 5, '#07090f');
+    px(263, roomFloorY + 10, 7, 3, '#c8d2e3');
+    px(264, roomFloorY + 11, 5, 1, '#68768f'); // 纸上隐约手写/打印线条
+
+    // 散落纸张 2 (书桌与书堆之间)
+    px(376, roomFloorY + 8, 8, 4, '#07090f');
+    px(377, roomFloorY + 9, 6, 2, '#c8d2e3');
+
+    // 散落纸张 3 (小纸团/皱纸页)
+    px(294, roomFloorY + 15, 6, 3, '#07090f');
+    px(295, roomFloorY + 16, 4, 1, '#b8c4d6');
+
+    // --- 4. 乱放的一件棒球服（搭在床尾与床侧边缘，有衣领条纹、前扣与袖子） ---
+    const jx = 266;
+    const jy = 222;
+    // 棒球服主体外描边
+    px(jx - 1, jy - 1, 26, 15, '#07090f');
+    // 棒球服衣身（深蓝灰/炭黑 varsity jacket 主体）
+    px(jx, jy, 24, 13, '#192233');
+    // 棒球服罗纹领口与下摆条纹（浅灰/暗红条纹细节）
+    px(jx + 4, jy - 1, 14, 2, '#8b99b0');
+    px(jx + 6, jy, 10, 1, '#8f3538');
+    px(jx, jy + 11, 24, 2, '#111724');
+    px(jx + 2, jy + 12, 20, 1, '#6f7d94');
+    // 前襟扣子
+    pDot(jx + 12, jy + 3, '#9fb0c9');
+    pDot(jx + 12, jy + 6, '#9fb0c9');
+    pDot(jx + 12, jy + 9, '#9fb0c9');
+    // 乱搭垂落在一侧的棒球服袖子（浅灰/米灰袖管 + 深色袖口）
+    px(jx + 22, jy + 2, 7, 13, '#07090f');
+    px(jx + 23, jy + 3, 5, 9, '#8c97ab');
+    px(jx + 23, jy + 12, 5, 2, '#161e2e');
+  }
+
+  // ============================================================================
+  // 7. 主场景渲染：极矮层高 + 小窗户 + 大圆月 + 精修人物 + 逐帧拿吉他动画
+  // ============================================================================
+  function renderScene() {
+    const t = state.time;
+    const openBonus = state.windowOpenProgress * 0.85;
+    const wind = Math.sin(state.windPhase) * (0.7 + state.gustStrength * 0.9 + openBonus);
+
+    // 外围深暗背景
+    px(0, 0, W, H, '#030408');
+
+    // ------------------------------------------------------------------------
+    // A. 窗外世界（透过较小窗户看大圆月、欧美高楼、对面暖窗与街道）
+    // ------------------------------------------------------------------------
+    px(winX, winY, winW, winH, '#090f1c');
+    px(winX, winY + 30, winW, 30, '#0e1526');
+    px(winX, winY + 60, winW, 28, '#131b30');
+
+    // 窗外很圆很大的月亮
+    const moonX = winX + 19;
+    const moonY = winY + 21;
+    const moonR = 10;
+
+    octx.fillStyle = 'rgba(210, 225, 246, 0.06)';
+    octx.beginPath();
+    octx.arc(moonX, moonY, moonR + 8, 0, Math.PI * 2);
+    octx.fill();
+
+    for (let dy = -moonR; dy <= moonR; dy++) {
+      for (let dx = -moonR; dx <= moonR; dx++) {
+        if (dx * dx + dy * dy <= moonR * moonR) {
+          let mCol = '#e3ebf7';
+          if (dx + dy > 5) mCol = '#c3d0e6';
+          if ((dx === -3 && dy === -2) || (dx === 2 && dy === 2) || (dx === -3 && dy === 3)) {
+            mCol = '#c5d2e8';
+          }
+          pDot(moonX + dx, moonY + dy, mCol);
+        }
+      }
+    }
+
+    // 远景建筑剪影与楼顶水塔
+    px(winX + 2, winY + 46, 15, 42, '#070b14');
+    px(winX + 70, winY + 34, 24, 54, '#0a101d');
+    px(winX + 77, winY + 27, 8, 7, '#0a101d');
+
+    // 对面欧美高层公寓楼
+    const bldX = winX + 20;
+    const bldY = winY + 10;
+    const bldW = 58;
+    const bldH = 64;
+
+    px(bldX, bldY, bldW, bldH, '#121722');
+    px(bldX + bldW - 4, bldY, 4, bldH, '#192030');
+    for (let by = bldY + 4; by < bldY + bldH; by += 11) {
+      px(bldX, by, bldW, 1, '#0b0e16');
+    }
+
+    const cols = 4;
+    const rows = 5;
+    const cellW = 12;
+    const cellH = 11;
+    const familyRow = 2;
+    const familyCol = 2;
+
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const idx = r * cols + c;
+        const wx = bldX + 4 + c * cellW;
+        const wy = bldY + 3 + r * cellH;
+        const ww = 8;
+        const wh = 7;
+
+        px(wx - 1, wy - 1, ww + 2, wh + 2, '#070a10');
+        px(wx, wy + wh, ww, 1, '#222a3b');
+
+        if (r === familyRow && c === familyCol) {
+          // 对面温暖一家人团聚吃饭窗户
+          px(wx, wy, ww, wh, '#e39b40');
+          px(wx, wy, ww, 2, '#c97b2a');
+          px(wx + 4, wy + 1, 1, 1, '#fff2c2');
+
+          px(wx + 1, wy + 5, 6, 2, '#572f19');
+          pDot(wx + 2, wy + 4, '#fff2c2');
+          pDot(wx + 5, wy + 4, '#f0cc84');
+
+          const dadNod = Math.sin(t * 1.8) > 0.3 ? 1 : 0;
+          px(wx + 1, wy + 3, 2, 2, '#381f14');
+          px(wx + 1, wy + 1 + dadNod, 2, 2, '#24120c');
+
+          const momPass = Math.cos(t * 1.5) > 0.2 ? -1 : 0;
+          px(wx + 5, wy + 3, 2, 2, '#422417');
+          px(wx + 5, wy + 1, 2, 2, '#24120c');
+          if (momPass === -1) pDot(wx + 4, wy + 3, '#422417');
+
+          px(wx + 3, wy + 2, 1, 2, '#2e1910');
+
+          octx.fillStyle = 'rgba(240, 160, 62, 0.14)';
+          octx.fillRect(wx - 2, wy - 2, ww + 4, wh + 4);
+        } else {
+          const wState = state.aptWindowStates[idx];
+          if (!wState || !wState.lit) {
+            px(wx, wy, ww, wh, '#0e1422');
+            pDot(wx + 1, wy + 1, '#192338');
+          } else {
+            if (wState.activity === 0) {
+              px(wx, wy, ww, wh, Math.sin(t * 4.5 + idx) > 0 ? '#35507a' : '#283e61');
+              px(wx + 4, wy + 3, 2, 4, '#121a29');
+            } else if (wState.activity === 1) {
+              px(wx, wy, ww, wh, '#614e37');
+              px(wx + 2, wy + 3, 2, 4, '#1c1610');
+              pDot(wx + 5, wy + 4, '#d9b77b');
+            } else {
+              px(wx, wy, ww, wh, '#4f4335');
+              const walkX = wx + 2 + Math.floor((Math.sin(t * 0.7 + idx) + 1) * 2);
+              px(walkX, wy + 3, 2, 4, '#1c1712');
+            }
+          }
+          px(wx, wy + 3, ww, 1, '#131824');
+        }
+      }
+    }
+
+    // 消防逃生梯
+    const escX = bldX + 12;
+    for (let ey = bldY + 10; ey < bldY + bldH - 5; ey += 11) {
+      px(escX, ey, 14, 1, '#070a10');
+      px(escX, ey - 3, 14, 1, '#0b0e17');
+      for (let step = 0; step < 8; step++) {
+        pDot(escX + 2 + step, ey + 1 + step, '#070a10');
+      }
+    }
+
+    // 街道与车流/行人
+    const stY = winY + winH - 12; // 194
+    px(winX, stY, winW, 12, '#090d16');
+    px(winX, stY - 2, winW, 2, '#182030');
+
+    [winX + 12, winX + 58, winX + 86].forEach((lx) => {
+      px(lx, stY - 12, 1, 11, '#1c2536');
+      pDot(lx, stY - 12, '#ffe39e');
+      octx.fillStyle = 'rgba(255, 220, 145, 0.07)';
+      octx.fillRect(lx - 4, stY - 11, 9, 11);
+    });
+
+    state.pedestrians.forEach((p) => {
+      const pxX = Math.round(p.x);
+      const pyY = stY - 5;
+      if (pxX >= winX && pxX <= winX + winW - 3) {
+        px(pxX, pyY + 2, 2, 3, p.color);
+        pDot(pxX, pyY + 1, '#c4aea0');
+        if (p.umbrella) px(pxX - 2, pyY - 1, 5, 1, '#26344d');
+      }
+    });
+
+    let carPassingGlow = 0;
+    state.cars.forEach((car) => {
+      const cx = Math.round(car.x);
+      const cy = stY + 3;
+      px(cx, cy, 12, 4, car.color);
+      px(cx + 3, cy - 2, 6, 2, car.color);
+      pDot(cx + 2, cy + 4, '#040508');
+      pDot(cx + 9, cy + 4, '#040508');
+      if (car.dir > 0) {
+        pDot(cx + 12, cy + 2, '#fff4c4');
+        pDot(cx - 1, cy + 2, '#cf3232');
+        octx.fillStyle = 'rgba(255, 238, 175, 0.15)';
+        octx.fillRect(cx + 13, cy, 16, 5);
+      } else {
+        pDot(cx - 1, cy + 2, '#fff4c4');
+        pDot(cx + 12, cy + 2, '#cf3232');
+        octx.fillStyle = 'rgba(255, 238, 175, 0.15)';
+        octx.fillRect(cx - 17, cy, 16, 5);
+      }
+      if (cx > winX - 8 && cx < winX + winW + 8) carPassingGlow = 0.05;
+    });
+
+    // 半扇可打开的推拉窗
+    const midWinX = winX + Math.floor(winW / 2);
+    const midWinY = winY + Math.floor(winH / 2);
+    px(midWinX - 1, winY, 2, winH, '#141c2b');
+    px(winX, midWinY, winW / 2, 2, '#141c2b');
+    octx.fillStyle = 'rgba(180, 210, 250, 0.05)';
+    octx.fillRect(winX + 7, winY + 8, 1, 12);
+
+    const sashLift = Math.round(state.windowOpenProgress * 38);
+    const sashY = midWinY - sashLift;
+    const sashH = winH / 2;
+    px(midWinX + 1, sashY, winW / 2 - 1, 2, '#1f2a40');
+    px(midWinX + 1, sashY + sashH - 2, winW / 2 - 1, 2, '#161f30');
+    px(midWinX + 1, sashY, 2, sashH, '#192236');
+    px(winX + winW - 2, sashY, 2, sashH, '#192236');
+    octx.fillStyle = 'rgba(145, 180, 230, 0.06)';
+    octx.fillRect(midWinX + 3, sashY + 2, winW / 2 - 5, sashH - 4);
+
+    // ------------------------------------------------------------------------
+    // B. 极矮层高紧凑卧室墙体、地板、日历与窗帘
+    // ------------------------------------------------------------------------
+    // 压低的暗色天花板
+    px(roomLeft, ceilingY - 10, roomRight - roomLeft, 10, '#05070d');
+    px(roomLeft, ceilingY, roomRight - roomLeft, 3, '#141c2e');
+
+    // 左墙
+    px(roomLeft, ceilingY + 3, 38, roomFloorY - ceilingY - 3, '#0a0f1c');
+    px(189, ceilingY + 3, 2, roomFloorY - ceilingY - 3, '#05070e');
+
+    // 正面主墙
+    px(191, ceilingY + 3, 262, winY - ceilingY - 3, '#0d1424');
+    px(191, winY, winX - 191, winH, '#0c1220');
+    px(winX + winW, winY, 453 - (winX + winW), winH, '#0e1627');
+    px(191, winY + winH, 262, roomFloorY - winY - winH, '#0b101d');
+
+    // 墙面日历（“家”字清晰）
+    drawWallCalendar(336, 120);
+
+    // 右墙
+    px(453, ceilingY + 3, roomRight - 453, roomFloorY - ceilingY - 3, '#070b14');
+    px(452, ceilingY + 3, 1, roomFloorY - ceilingY - 3, '#04060b');
+
+    // 地板
+    px(roomLeft, roomFloorY, roomRight - roomLeft, 360 - roomFloorY, '#090c14');
+    px(191, roomFloorY - 3, 262, 3, '#131b2b');
+    for (let fy = roomFloorY + 6; fy < 360; fy += 9) {
+      px(roomLeft, fy, roomRight - roomLeft, 1, '#05070c');
+    }
+
+    // 窗框、窗台与窗帘
+    px(winX - 3, winY - 3, winW + 6, 3, '#172033');
+    px(winX - 3, winY, 3, winH, '#141c2b');
+    px(winX + winW, winY, 3, winH, '#141c2b');
+    px(winX - 4, winY + winH, winW + 8, 3, '#1e2940');
+    px(winX - 4, winY + winH, winW + 8, 1, '#2e3f61');
+
+    const curtainSway = Math.round(wind * 1.6);
+    px(winX - 12, winY - 6, winW + 24, 2, '#202b40');
+    const lcW = 12 + curtainSway;
+    px(winX - 10, winY - 4, lcW + 2, winH + 11, '#07090f');
+    px(winX - 9, winY - 4, lcW, winH + 10, '#131c2e');
+    px(winX - 6, winY - 4, 2, winH + 10, '#0d1321');
+    px(winX - 2 + Math.round(curtainSway * 0.5), winY - 4, 2, winH + 10, '#1c2840');
+
+    const rcW = 12 + Math.round(curtainSway * 1.2);
+    const rcX = winX + winW - 3 - Math.round(curtainSway * 1.2);
+    px(rcX - 1, winY - 4, rcW + 2, winH + 11, '#07090f');
+    px(rcX, winY - 4, rcW, winH + 10, '#131c2e');
+    px(rcX + 2, winY - 4, 2, winH + 10, '#1c2840');
+
+    // ------------------------------------------------------------------------
+    // C. 小巧精致的单人床 + 乱放的棒球服 + 脱下的鞋
+    // ------------------------------------------------------------------------
+    const bedX = 166;
+    const bedY = 212;
+
+    px(bedX + 6, bedY + 38, 134, 4, 'rgba(2, 4, 8, 0.65)');
+
+    // 床头板
+    px(bedX, bedY - 10, 8, 48, '#07090f');
+    px(bedX + 1, bedY - 9, 6, 46, '#201920');
+    px(bedX + 2, bedY - 8, 4, 44, '#2a212b');
+
+    // 床垫
+    px(bedX + 8, bedY + 14, 130, 19, '#07090f');
+    px(bedX + 8, bedY + 15, 129, 11, '#182236');
+    px(bedX + 8, bedY + 26, 129, 6, '#101726');
+    px(bedX + 8, bedY + 15, 129, 2, '#253452');
+
+    // 靠枕
+    px(bedX + 9, bedY + 5, 22, 11, '#07090f');
+    px(bedX + 10, bedY + 6, 20, 9, '#233047');
+    px(bedX + 11, bedY + 7, 16, 5, '#2f405e');
+
+    // 被子
+    px(bedX + 70, bedY + 12, 66, 16, '#07090f');
+    px(bedX + 71, bedY + 13, 64, 10, '#1b273d');
+    px(bedX + 71, bedY + 23, 64, 4, '#111929');
+    px(bedX + 71, bedY + 13, 64, 2, '#293a59');
+
+    // 床脚
+    px(bedX + 8, bedY + 32, 129, 4, '#171319');
+    px(bedX + 132, bedY + 26, 5, 22, '#201920');
+
+    // 脱下的鞋子
+    px(bedX + 108, roomFloorY - 4, 10, 4, '#07090f');
+    px(bedX + 109, roomFloorY - 3, 8, 3, '#1e2533');
+    px(bedX + 120, roomFloorY - 3, 10, 4, '#07090f');
+    px(bedX + 121, roomFloorY - 2, 8, 3, '#171c26');
+
+    // ------------------------------------------------------------------------
+    // D. 夹杂纸张的书堆 + 篮球 + 地板散落书本纸张 + 乱放的棒球服
+    // ------------------------------------------------------------------------
+    drawMessyProps(roomFloorY);
+
+    // ------------------------------------------------------------------------
+    // E. 逐帧动画：斜靠床边的吉他 vs 男生逐帧拿起吉他并拨弦演奏
+    // ------------------------------------------------------------------------
+    // 当 guitarAnim < 0.72 时，吉他仍斜靠在床边，随逐帧动作微微被触碰/离位
+    if (state.guitarAnim < 0.72) {
+      const gAlpha = Math.max(0, 1 - state.guitarAnim / 0.72);
+      const liftOffsetX = -Math.round(state.guitarAnim * 12);
+      const liftOffsetY = -Math.round(state.guitarAnim * 8);
+      octx.save();
+      octx.globalAlpha = gAlpha;
+      drawGuitarStyle2(292 + liftOffsetX, 206 + liftOffsetY, false, t);
+      octx.restore();
+    }
+
+    // 精修黑发男生 + 逐帧连续拿吉他动作
+    drawRefinedProtagonistWithFrameAnim(bedX, bedY, wind, t, state.guitarAnim);
+
+    // ------------------------------------------------------------------------
+    // F. 小木桌与笔记本电脑
+    // ------------------------------------------------------------------------
+    const deskX = 352;
+    const deskY = 230;
+
+    px(deskX + 2, roomFloorY - 3, 68, 4, 'rgba(2, 4, 8, 0.6)');
+    px(deskX - 1, deskY - 1, 70, 6, '#07090f');
+    px(deskX, deskY, 68, 4, '#291f21');
+    px(deskX, deskY, 68, 1, '#3d2f32');
+    px(deskX + 4, deskY + 4, 4, 28, '#191315');
+    px(deskX + 60, deskY + 4, 4, 28, '#191315');
+    px(deskX + 44, deskY + 4, 16, 22, '#20181a');
+    px(deskX + 46, deskY + 7, 12, 6, '#291f21');
+    px(deskX + 46, deskY + 16, 12, 6, '#291f21');
+
+    const lapX = deskX + 8;
+    const lapY = deskY - 15;
+    px(lapX - 1, lapY - 1, 26, 16, '#07090f');
+    px(lapX, deskY - 2, 24, 2, '#4c586e');
+    px(lapX + 2, lapY, 20, 13, '#191f29');
+
+    const screenFlicker = Math.sin(t * 2.2) * 0.04 + 0.96;
+    octx.save();
+    octx.globalAlpha = screenFlicker;
+    px(lapX + 3, lapY + 1, 18, 11, '#d7e2f2');
+    px(lapX + 3, lapY + 1, 5, 11, '#282d36');
+    px(lapX + 4, lapY + 3, 3, 1, '#586273');
+    px(lapX + 4, lapY + 6, 3, 1, '#586273');
+    octx.restore();
+
+    octx.fillStyle = 'rgba(185, 210, 245, 0.09)';
+    octx.fillRect(lapX - 6, lapY - 5, 36, 24);
+
+    px(deskX + 34, deskY - 6, 5, 6, '#07090f');
+    px(deskX + 35, deskY - 5, 4, 5, '#546278');
+    px(deskX + 39, deskY - 4, 2, 3, '#3f4b5e');
+
+    // ------------------------------------------------------------------------
+    // G. 冷蓝月光光影与忧伤暗角氛围
+    // ------------------------------------------------------------------------
+    octx.fillStyle = `rgba(120, 158, 214, ${0.045 + carPassingGlow + state.windowOpenProgress * 0.02})`;
+    octx.beginPath();
+    octx.moveTo(winX, winY + winH);
+    octx.lineTo(winX + winW, winY + winH);
+    octx.lineTo(winX + winW + 28, roomFloorY + 6);
+    octx.lineTo(winX - 12, roomFloorY + 6);
+    octx.closePath();
+    octx.fill();
+
+    // ------------------------------------------------------------------------
+    // H. 思念家机票循环动画
+    // ------------------------------------------------------------------------
+    if (state.tickets.length > 0) {
+      state.tickets.forEach(drawPixelTicket);
+    }
+
+    // 悬停提示框
+    if (state.sceneMode === 'room' && state.hoverTarget) {
+      const hb = hitboxes[state.hoverTarget];
+      if (hb) {
+        octx.strokeStyle = 'rgba(175, 205, 248, 0.24)';
+        octx.lineWidth = 1;
+        octx.strokeRect(hb.x + 0.5, hb.y + 0.5, hb.w, hb.h);
+      }
+    }
+
+    // 渲染主画布
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = '#030408';
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.save();
+    ctx.translate(W / 2, H / 2);
+    ctx.scale(state.camZoom, state.camZoom);
+    ctx.translate(-state.camX, -state.camY);
+    ctx.drawImage(offCanvas, 0, 0);
+    ctx.restore();
+
+    // 增强画面四周忧伤暗角vignette
+    const vig = ctx.createRadialGradient(W / 2, H / 2, W * 0.24, W / 2, H / 2, W * 0.62);
+    vig.addColorStop(0, 'rgba(3, 5, 10, 0)');
+    vig.addColorStop(1, 'rgba(2, 3, 7, 0.52)');
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, W, H);
+
+    if (state.laptopOverlayAlpha > 0.01) {
+      drawWeChatCloseUp(state.laptopOverlayAlpha);
+    }
+  }
+
+  // ============================================================================
+  // 精修黑发男生造型 + 逐帧连续拿起吉他动画（0.0 ~ 1.0 多阶段关键帧）
+  // ============================================================================
+  function drawRefinedProtagonistWithFrameAnim(bedX, bedY, wind, t, gAnim) {
+    const bx = bedX + 19;
+    const by = bedY + 3;
+    const hairSway = Math.round(wind * 1.2);
+    const breath = Math.sin(t * 1.5) > 0.45 ? 1 : 0;
+
+    // 拿琴过程中身体略微前倾与侧转（逐帧自然位移）
+    const leanX = Math.round(Math.sin(gAnim * Math.PI) * 3);
+    const leanY = Math.round(Math.sin(gAnim * Math.PI) * 1);
+
+    // 1. 一腿伸直平放 + 另一腿弯曲立起
+    // 右腿/后腿：伸直平放在床面
+    px(bx + 14, by + 18, 38, 6, '#07090f');
+    px(bx + 15, by + 19, 36, 4, '#131924');
+    px(bx + 16, by + 19, 34, 1, '#232e42');
+    px(bx + 50, by + 17, 6, 5, '#07090f');
+    px(bx + 51, by + 18, 4, 3, '#2b354a');
+
+    // 左腿/前腿：弯曲立起（大腿斜向上拱起 -> 膝盖 -> 小腿踩床）
+    for (let step = 0; step <= 13; step++) {
+      const lx = bx + 11 + step;
+      const ly = by + 17 - Math.round(step * 0.62);
+      px(lx, ly - 1, 4, 6, '#07090f');
+      px(lx, ly, 3, 4, '#18202e');
+      pDot(lx, ly, '#2a3850');
+    }
+    px(bx + 23, by + 8, 5, 5, '#07090f');
+    px(bx + 24, by + 9, 3, 3, '#202a3b');
+    pDot(bx + 24, by + 9, '#364663');
+
+    for (let step = 0; step <= 9; step++) {
+      const sx = bx + 26 + step;
+      const sy = by + 11 + step;
+      px(sx, sy - 1, 4, 5, '#07090f');
+      px(sx, sy, 3, 3, '#141b26');
+      pDot(sx, sy, '#253147');
+    }
+    px(bx + 34, by + 19, 7, 5, '#07090f');
+    px(bx + 35, by + 20, 5, 3, '#323e54');
+
+    // 2. 精修躯干（连帽外套细腻褶皱、肩部暗色轮廓、拉链与侧光）
+    const tx = bx + leanX;
+    const ty = by + 3 + breath + leanY;
+    px(tx + 1, ty, 19, 17, '#07090f');
+    px(tx + 2, ty + 1, 17, 15, '#121824');
+    // 左侧阴暗面 + 中部层次 + 右侧窗光边缘
+    px(tx + 3, ty + 2, 6, 13, '#0e131c');
+    px(tx + 9, ty + 2, 6, 13, '#1b2333');
+    px(tx + 15, ty + 2, 3, 12, '#253045');
+    // 背后垂落连帽
+    px(tx - 1, ty - 1, 5, 8, '#07090f');
+    px(tx, ty, 3, 6, '#1c2436');
+    // 外套前襟拉链与衣摆细节
+    px(tx + 14, ty + 2, 1, 12, '#5c687d');
+    px(tx + 9, ty + 9, 3, 4, '#0f141f');
+
+    // 3. 精修头部（图一风格[cite: 1]：细腻黑发碎发层次、冷白侧脸、低垂忧伤眼神、银灰耳机）
+    const headX = tx + 3;
+    const headY = ty - 14;
+
+    // 脖子
+    px(headX + 5, headY + 11, 5, 4, '#07090f');
+    px(headX + 6, headY + 11, 3, 3, '#877068');
+
+    // 侧脸（略微低头望向窗外，传达深夜忧伤感）
+    const chinDrop = (gAnim > 0.1 && gAnim < 0.85) ? 1 : 0;
+    px(headX + 1, headY + 4 + chinDrop, 7, 8, '#07090f');
+    px(headX + 2, headY + 5 + chinDrop, 5, 6, '#b5988e');
+    px(headX + 2, headY + 5 + chinDrop, 2, 5, '#d1b5ab'); // 侧脸月光高光
+    pDot(headX + 1, headY + 7 + chinDrop, '#d1b5ab');     // 鼻尖
+    // 略带低垂忧伤感的眼睛与眼角暗影
+    px(headX + 3, headY + 7 + chinDrop, 2, 1, '#10141c');
+    pDot(headX + 4, headY + 8 + chinDrop, '#8f6969');
+
+    // 浓密蓬松黑发（精修发丝轮廓与冷蓝高光）
+    px(headX + 2, headY - 2, 12, 6, '#07090f');
+    px(headX + 4, headY + 3, 11, 9, '#07090f');
+    px(headX + 3, headY - 1, 10, 5, '#101521');
+    px(headX + 5, headY + 3, 9, 8, '#101521');
+    // 发顶与发梢细腻层次
+    px(headX + 5, headY - 1, 5, 1, '#29354d');
+    pDot(headX + 11, headY + 1, '#29354d');
+    pDot(headX + 13, headY + 5, '#212b40');
+    pDot(headX + 1 + hairSway, headY + 2, '#07090f');
+    pDot(headX + 14 + hairSway, headY + 3, '#07090f');
+    pDot(headX + 13 + hairSway, headY + 8, '#101521');
+
+    // 头戴式耳机
+    px(headX + 5, headY - 3, 6, 2, '#738199');
+    px(headX + 10, headY - 1, 2, 4, '#546075');
+    px(headX + 8, headY + 3, 6, 6, '#07090f');
+    px(headX + 9, headY + 4, 4, 4, '#8391ab');
+    px(headX + 9, headY + 4, 2, 2, '#a8b7d1');
+    px(headX + 10, headY + 5, 2, 2, '#272f3d');
+
+    // 4. 逐帧连续动作：持烟望窗 -> 伸手拿吉他 -> 抱琴拨弦
+    // 阶段 1 (gAnim < 0.35)：香烟与烟雾逐渐消散，右手开始向床边吉他方向伸展
+    if (gAnim < 0.55) {
+      const smokeArmAlpha = Math.max(0, 1 - gAnim / 0.55);
+      octx.save();
+      octx.globalAlpha = smokeArmAlpha;
+
+      const reachX = Math.round(gAnim * 16);
+      const reachY = Math.round(gAnim * 5);
+      px(tx + 10 + reachX, ty + 5 + reachY, 9, 4, '#07090f');
+      px(tx + 11 + reachX, ty + 6 + reachY, 7, 2, '#1f2838');
+      px(tx + 18 + reachX, ty + 4 + reachY, 4, 3, '#c7a79c');
+
+      if (gAnim < 0.25) {
+        const cigX = tx + 21;
+        const cigY = ty + 5;
+        px(cigX, cigY, 5, 1, '#dce3ed');
+        px(cigX, cigY, 2, 1, '#b08052');
+        if (state.cigLit > 0.05) {
+          const emberPulse = 0.65 + Math.sin(t * 3.5) * 0.35;
+          octx.fillStyle = `rgba(235, 68, 50, ${state.cigLit * emberPulse})`;
+          octx.fillRect(cigX + 5, cigY, 1, 1);
+        }
+      }
+
+      state.smokeParticles.forEach((sp) => {
+        octx.fillStyle = `rgba(190, 205, 228, ${sp.alpha})`;
+        octx.fillRect(Math.round(sp.x), Math.round(sp.y), sp.size, sp.size);
+      });
+
+      octx.restore();
+    }
+
+    // 阶段 2 (gAnim >= 0.30)：吉他沿着逐帧路径平滑移入怀中并开始拨弦演奏
+    if (gAnim >= 0.30) {
+      // 将 gAnim [0.30 .. 1.0] 映射为 [0.0 .. 1.0] 抱琴到位进度
+      const holdP = Math.min(1, (gAnim - 0.30) / 0.70);
+      // 逐帧路径：从床边 (292, 206) 平滑移动到怀中 (tx + 8, ty + 4)
+      const startGx = 292;
+      const startGy = 206;
+      const endGx = tx + 8;
+      const endGy = ty + 4;
+      const curGx = Math.round(startGx + (endGx - startGx) * holdP);
+      const curGy = Math.round(startGy + (endGy - startGy) * holdP);
+
+      octx.save();
+      octx.globalAlpha = Math.min(1, holdP * 1.4);
+
+      // 抱琴姿态（当 holdP 接近 1 时转为横向弹奏琴体，过渡中保持完整吉他形态平滑移动）
+      if (holdP < 0.65) {
+        drawGuitarStyle2(curGx, curGy, false, t);
+      } else {
+        drawGuitarStyle2(endGx, endGy, true, t);
+      }
+
+      // 逐帧手部动作：左手托琴颈，右手拨弦（holdP 达到 0.85 后开始自然拨弦）
+      const pluckAmp = holdP > 0.82 ? ((holdP - 0.82) / 0.18) : 0;
+      const strumOffset = Math.round(Math.sin(t * 6.5) * 1.5 * pluckAmp);
+
+      px(endGx + 18, endGy - 2, 4, 3, '#c7a79c'); // 左手按弦
+      px(endGx + 1, endGy + 3, 6, 3, '#1f2838');  // 右臂衣袖
+      px(endGx + 6, endGy + 5 + strumOffset, 3, 3, '#c7a79c'); // 右手拨弦
+
+      octx.restore();
+    }
+  }
+
+  // ============================================================================
+  // 图二风格经典木吉他
+  // ============================================================================
+  function drawGuitarStyle2(gx, gy, heldInArms, t) {
+    if (!heldInArms) {
+      px(gx + 13, gy, 8, 9, '#07090f');
+      px(gx + 14, gy + 1, 6, 7, '#5c341d');
+      px(gx + 15, gy + 2, 4, 1, '#cfa97e');
+      px(gx + 11, gy + 2, 2, 1, '#b8c4d9');
+      px(gx + 11, gy + 4, 2, 1, '#b8c4d9');
+      px(gx + 11, gy + 6, 2, 1, '#b8c4d9');
+      px(gx + 21, gy + 2, 2, 1, '#b8c4d9');
+      px(gx + 21, gy + 4, 2, 1, '#b8c4d9');
+      px(gx + 21, gy + 6, 2, 1, '#b8c4d9');
+
+      px(gx + 14, gy + 8, 6, 1, '#e6dcc8');
+      px(gx + 14, gy + 9, 6, 23, '#07090f');
+      px(gx + 15, gy + 9, 4, 22, '#3b2316');
+      for (let fy = gy + 11; fy < gy + 30; fy += 3) {
+        px(gx + 15, fy, 4, 1, '#75665c');
+      }
+      pDot(gx + 16, gy + 13, '#d9cfc1');
+      pDot(gx + 16, gy + 19, '#d9cfc1');
+      pDot(gx + 16, gy + 25, '#d9cfc1');
+
+      px(gx + 8, gy + 31, 18, 10, '#07090f');
+      px(gx + 6, gy + 33, 22, 7, '#07090f');
+      px(gx + 9, gy + 40, 16, 6, '#07090f');
+      px(gx + 6, gy + 45, 22, 16, '#07090f');
+      px(gx + 5, gy + 48, 24, 11, '#07090f');
+      px(gx + 8, gy + 60, 18, 4, '#07090f');
+
+      px(gx + 9, gy + 32, 16, 9, '#b87b44');
+      px(gx + 7, gy + 34, 20, 6, '#c7874e');
+      px(gx + 10, gy + 40, 14, 6, '#b87b44');
+      px(gx + 7, gy + 45, 20, 15, '#c7874e');
+      px(gx + 6, gy + 48, 22, 10, '#cf8f55');
+      px(gx + 9, gy + 60, 16, 3, '#9e6331');
+
+      px(gx + 7, gy + 34, 2, 5, '#e3a86b');
+      px(gx + 6, gy + 48, 2, 9, '#e3a86b');
+      px(gx + 25, gy + 34, 2, 6, '#965d2c');
+      px(gx + 26, gy + 48, 2, 10, '#965d2c');
+      px(gx + 12, gy + 33, 1, 28, '#b5763f');
+      px(gx + 21, gy + 33, 1, 28, '#b5763f');
+
+      px(gx + 13, gy + 37, 8, 8, '#e3b784');
+      px(gx + 14, gy + 38, 6, 6, '#1c1009');
+      px(gx + 20, gy + 41, 4, 7, '#3d1c14');
+      px(gx + 21, gy + 43, 4, 6, '#4d241a');
+
+      px(gx + 12, gy + 52, 10, 3, '#3b2012');
+      for (let sx = gx + 14; sx <= gx + 19; sx++) {
+        pDot(sx, gy + 53, '#e6dfd5');
+      }
+
+      px(gx + 16, gy + 9, 1, 44, 'rgba(235, 240, 248, 0.55)');
+      px(gx + 17, gy + 9, 1, 44, 'rgba(235, 240, 248, 0.45)');
+
+      px(gx + 30, gy + 60, 3, 2, '#d9a441');
+      px(gx + 32, gy + 63, 3, 2, '#a8383b');
+    } else {
+      px(gx - 1, gy + 2, 19, 14, '#07090f');
+      px(gx, gy + 3, 17, 12, '#c7874e');
+      px(gx + 1, gy + 4, 15, 10, '#cf8f55');
+      px(gx + 6, gy + 3, 4, 12, '#b0723c');
+      px(gx + 10, gy + 6, 5, 5, '#e3b784');
+      px(gx + 11, gy + 7, 3, 3, '#1c1009');
+      px(gx + 11, gy + 10, 4, 3, '#472118');
+      px(gx + 3, gy + 7, 2, 4, '#3b2012');
+      px(gx + 17, gy + 4, 15, 4, '#07090f');
+      px(gx + 17, gy + 5, 14, 2, '#3b2316');
+      px(gx + 24, gy + 4, 2, 4, '#dce4f2'); // Capo 3
+      px(gx + 31, gy + 4, 5, 4, '#5c341d');
+      const vib = Math.sin(t * 26) > 0 ? 0 : 1;
+      px(gx + 5, gy + 8 + vib, 26, 1, 'rgba(240, 245, 255, 0.65)');
+    }
+  }
+
+  // ============================================================================
+  // 8. 笔记本电脑近景仿微信界面
+  // ============================================================================
+  const wechatBackBtn = { x: 486, y: 54, w: 44, h: 16 };
+  const wechatScreenArea = { x: 110, y: 34, w: 420, h: 276 };
+
+  function drawWeChatCloseUp(alpha) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+
+    ctx.fillStyle = 'rgba(4, 6, 11, 0.88)';
+    ctx.fillRect(0, 0, W, H);
+
+    const { x: sx, y: sy, w: sw, h: sh } = wechatScreenArea;
+
+    ctx.fillStyle = '#1b202b';
+    ctx.fillRect(sx - 8, sy - 8, sw + 16, sh + 16);
+    ctx.strokeStyle = '#3b475e';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(sx - 7.5, sy - 7.5, sw + 15, sh + 15);
+    ctx.fillStyle = '#0c0f17';
+    ctx.fillRect(sx + sw / 2 - 2, sy - 5, 3, 2);
+
+    ctx.fillStyle = '#111622';
+    ctx.fillRect(sx, sy, sw, sh);
+
+    const wx = sx + 22;
+    const wy = sy + 14;
+    const ww = 376;
+    const wh = 248;
+
+    ctx.fillStyle = '#2e2e2e';
+    ctx.fillRect(wx, wy, 32, wh);
+    ctx.fillStyle = '#3f516e';
+    ctx.fillRect(wx + 8, wy + 14, 16, 16);
+    ctx.fillStyle = '#141924';
+    ctx.fillRect(wx + 11, wy + 17, 10, 7);
+
+    ctx.fillStyle = '#07c160';
+    ctx.fillRect(wx + 10, wy + 46, 12, 10);
+    ctx.fillStyle = '#7d7d7d';
+    ctx.fillRect(wx + 10, wy + 68, 12, 10);
+
+    const listX = wx + 32;
+    const listW = 128;
+    ctx.fillStyle = '#e6e5e5';
+    ctx.fillRect(listX, wy, listW, wh);
+
+    ctx.fillStyle = '#dcdcdc';
+    ctx.fillRect(listX + 8, wy + 10, listW - 16, 14);
+    ctx.fillStyle = '#8c8c8c';
+    ctx.font = '9px monospace';
+    ctx.fillText('Search', listX + 14, wy + 20);
+
+    const chatItems = [
+      { name: 'Subscriptions', msg: '[3] Late Night Radio', time: '00:42', color: '#4a76a8' },
+      { name: 'File Transfer', msg: 'flight_receipt.pdf', time: 'Yesterday', color: '#2ba245' },
+      { name: 'Service Notice', msg: 'Monthly statement', time: 'Mon', color: '#d4882a' },
+      { name: 'WeChat Team', msg: 'Security login notice', time: 'Nov 18', color: '#3b6ea5' },
+      { name: 'Campus News', msg: 'Library holiday hours', time: 'Nov 12', color: '#5c6b73' }
+    ];
+
+    chatItems.forEach((item, i) => {
+      const iy = wy + 32 + i * 36;
+      ctx.fillStyle = '#dad9d9';
+      ctx.fillRect(listX, iy + 35, listW, 1);
+
+      ctx.fillStyle = item.color;
+      ctx.fillRect(listX + 8, iy + 7, 20, 20);
+
+      ctx.fillStyle = '#1f1f1f';
+      ctx.font = 'bold 8px monospace';
+      ctx.fillText(item.name, listX + 34, iy + 15);
+
+      ctx.fillStyle = '#999999';
+      ctx.font = '7px monospace';
+      ctx.fillText(item.time, listX + listW - 34, iy + 15);
+
+      ctx.fillStyle = '#888888';
+      ctx.font = '7px monospace';
+      ctx.fillText(item.msg, listX + 34, iy + 26);
+    });
+
+    const mainX = listX + listW;
+    const mainW = ww - 32 - listW;
+    ctx.fillStyle = '#f5f5f5';
+    ctx.fillRect(mainX, wy, mainW, wh);
+
+    ctx.fillStyle = '#e7e7e7';
+    ctx.fillRect(mainX, wy + 28, mainW, 1);
+
+    ctx.fillStyle = '#24324a';
+    ctx.fillRect(wechatBackBtn.x, wechatBackBtn.y, wechatBackBtn.w, wechatBackBtn.h);
+    ctx.fillStyle = '#dce6f7';
+    ctx.font = 'bold 8px monospace';
+    ctx.fillText('< BACK', wechatBackBtn.x + 6, wechatBackBtn.y + 11);
+
+    ctx.fillStyle = '#b0b6c2';
+    ctx.fillRect(mainX + mainW / 2 - 14, wy + 92, 28, 18);
+    ctx.fillStyle = '#f5f5f5';
+    ctx.fillRect(mainX + mainW / 2 - 12, wy + 94, 24, 14);
+
+    ctx.fillStyle = '#7e8694';
+    ctx.font = 'bold 11px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('No new messages.', mainX + mainW / 2, wy + 130);
+
+    ctx.fillStyle = '#a0a7b5';
+    ctx.font = '9px monospace';
+    ctx.fillText('Nothing new.', mainX + mainW / 2, wy + 146);
+    ctx.textAlign = 'left';
+
+    ctx.fillStyle = '#e7e7e7';
+    ctx.fillRect(mainX, wy + wh - 50, mainW, 1);
+    ctx.fillStyle = '#bdbdbd';
+    ctx.font = '8px monospace';
+    ctx.fillText('02:14 AM · All quiet.', mainX + 12, wy + wh - 34);
+
+    ctx.fillStyle = '#2d3545';
+    ctx.fillRect(sx - 24, sy + sh + 8, sw + 48, 8);
+
+    ctx.restore();
+  }
+
+  // ============================================================================
+  // 9. 交互控制与手机/电脑全端兼容
+  // ============================================================================
+  function getCanvasCoords(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = W / rect.width;
+    const scaleY = H / rect.height;
+    return {
+      x: (clientX - rect.left) * scaleX,
+      y: (clientY - rect.top) * scaleY
+    };
+  }
+
+  function pointInRect(px, py, r) {
+    return px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h;
+  }
+
+  function setSceneMode(mode) {
+    state.sceneMode = mode;
+    if (mode === 'room') {
+      state.isPlayingGuitar = false;
+      audio.switchMode('bgm');
+      state.targetCamX = 320;
+      state.targetCamY = 196;
+      state.targetCamZoom = 1.0;
+    } else if (mode === 'laptop') {
+      state.isPlayingGuitar = false;
+      audio.switchMode('bgm');
+      state.targetCamX = 380;
+      state.targetCamY = 218;
+      state.targetCamZoom = 2.25;
+      audio.playWeChatPing();
+    } else if (mode === 'tickets') {
+      state.isPlayingGuitar = false;
+      audio.switchMode('bgm');
+      state.targetCamX = 246;
+      state.targetCamY = 202;
+      state.targetCamZoom = 1.22;
+      for (let i = 0; i < 24; i++) {
+        spawnTicket(true);
+      }
+    } else if (mode === 'guitar') {
+      state.isPlayingGuitar = true;
+      audio.switchMode('guitar');
+      state.targetCamX = 242;
+      state.targetCamY = 210;
+      state.targetCamZoom = 1.24;
+    }
+  }
+
+  function spawnTicket(initialBurst = false) {
+    const x = 55 + Math.random() * 530;
+    const y = initialBurst ? (-25 + Math.random() * 235) : (-22 - Math.random() * 35);
+    const scale = 0.72 + Math.random() * 0.45;
+    state.tickets.push({
+      x,
+      y,
+      scale,
+      vx: (Math.random() - 0.5) * 18,
+      vy: 15 + Math.random() * 18,
+      angle: (Math.random() - 0.5) * 0.85,
+      vAngle: (Math.random() - 0.5) * 0.45,
+      swayFreq: 1.1 + Math.random() * 1.6,
+      swayPhase: Math.random() * Math.PI * 2,
+      alpha: 0,
+      life: 0,
+      maxLife: 8.5 + Math.random() * 4.0
+    });
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && state.sceneMode !== 'room') {
+      setSceneMode('room');
+    }
+  });
+
+  function handlePointerDown(clientX, clientY) {
+    if (!audio.started) {
+      audio.init();
+    } else {
+      audio.resumeIfNeeded();
+    }
+
+    const pt = getCanvasCoords(clientX, clientY);
+
+    if (state.sceneMode === 'laptop') {
+      const hitBackExpanded = {
+        x: wechatBackBtn.x - 10,
+        y: wechatBackBtn.y - 8,
+        w: wechatBackBtn.w + 20,
+        h: wechatBackBtn.h + 16
+      };
+      if (
+        state.laptopOverlayAlpha > 0.25 &&
+        (pointInRect(pt.x, pt.y, hitBackExpanded) || !pointInRect(pt.x, pt.y, wechatScreenArea))
+      ) {
+        setSceneMode('room');
+      }
+      return;
+    }
+
+    if (state.sceneMode === 'tickets' || state.sceneMode === 'guitar') {
+      setSceneMode('room');
+      return;
+    }
+
+    if (pointInRect(pt.x, pt.y, hitboxes.laptop)) {
+      setSceneMode('laptop');
+    } else if (pointInRect(pt.x, pt.y, hitboxes.guitar)) {
+      setSceneMode('guitar');
+    } else if (pointInRect(pt.x, pt.y, hitboxes.boy)) {
+      setSceneMode('tickets');
+    } else if (pointInRect(pt.x, pt.y, hitboxes.window)) {
+      state.windowOpen = !state.windowOpen;
+      audio.playWindowSlide();
+    }
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    handlePointerDown(e.clientX, e.clientY);
+  });
+
+  document.getElementById('stage-container').addEventListener('pointerdown', (e) => {
+    if (e.target !== canvas && state.sceneMode !== 'room') {
+      setSceneMode('room');
+    }
+  });
+
+  const hintPill = document.getElementById('hint-pill');
+  canvas.addEventListener('pointermove', (e) => {
+    if (!audio.started) return;
+    const pt = getCanvasCoords(e.clientX, e.clientY);
+
+    if (state.sceneMode === 'laptop') {
+      const hitBackExpanded = {
+        x: wechatBackBtn.x - 10,
+        y: wechatBackBtn.y - 8,
+        w: wechatBackBtn.w + 20,
+        h: wechatBackBtn.h + 16
+      };
+      canvas.style.cursor = pointInRect(pt.x, pt.y, hitBackExpanded) ? 'pointer' : 'default';
+      hintPill.textContent = 'CLICK < BACK OR OUTSIDE TO EXIT';
+      hintPill.classList.add('visible');
+      return;
+    }
+
+    if (state.sceneMode === 'tickets') {
+      canvas.style.cursor = 'pointer';
+      hintPill.textContent = 'CLICK ANYWHERE TO RETURN';
+      hintPill.classList.add('visible');
+      return;
+    }
+
+    if (state.sceneMode === 'guitar') {
+      canvas.style.cursor = 'pointer';
+      hintPill.textContent = 'CLICK TO PUT DOWN GUITAR';
+      hintPill.classList.add('visible');
+      return;
+    }
+
+    let found = null;
+    for (const key of ['boy', 'guitar', 'laptop', 'window']) {
+      if (pointInRect(pt.x, pt.y, hitboxes[key])) {
+        found = key;
+        break;
+      }
+    }
+    state.hoverTarget = found;
+    if (found) {
+      canvas.style.cursor = 'pointer';
+      if (found === 'window') {
+        hintPill.textContent = state.windowOpen ? 'CLOSE WINDOW' : 'OPEN WINDOW';
+      } else {
+        hintPill.textContent = hitboxes[found].label;
+      }
+      hintPill.classList.add('visible');
+    } else {
+      canvas.style.cursor = 'default';
+      hintPill.classList.remove('visible');
+    }
+  });
+
+  // ============================================================================
+  // 10. 主动画更新与逐帧插值循环
+  // ============================================================================
+  function update(dt) {
+    state.time += dt;
+
+    const camLerp = 1 - Math.exp(-4.2 * dt);
+    state.camX += (state.targetCamX - state.camX) * camLerp;
+    state.camY += (state.targetCamY - state.camY) * camLerp;
+    state.camZoom += (state.targetCamZoom - state.camZoom) * camLerp;
+
+    const targetLapAlpha = (state.sceneMode === 'laptop' && state.camZoom > 1.65) ? 1 : 0;
+    state.laptopOverlayAlpha += (targetLapAlpha - state.laptopOverlayAlpha) * (1 - Math.exp(-8 * dt));
+
+    // 逐帧连续拿吉他/放吉他动画（定速流畅推进，呈现连贯帧序列感）
+    const targetGuitar = state.isPlayingGuitar ? 1 : 0;
+    const animSpeed = 1.65;
+    if (state.guitarAnim < targetGuitar) {
+      state.guitarAnim = Math.min(targetGuitar, state.guitarAnim + dt * animSpeed);
+    } else if (state.guitarAnim > targetGuitar) {
+      state.guitarAnim = Math.max(targetGuitar, state.guitarAnim - dt * animSpeed);
+    }
+
+    const targetWinOpen = state.windowOpen ? 1 : 0;
+    const prevWin = state.windowOpenProgress;
+    state.windowOpenProgress += (targetWinOpen - state.windowOpenProgress) * (1 - Math.exp(-5.0 * dt));
+    if (Math.abs(state.windowOpenProgress - prevWin) > 0.002) {
+      audio.setWindowOpenLevel(state.windowOpenProgress);
+    }
+
+    state.windPhase += dt * (1.45 + state.windowOpenProgress * 0.5);
+    state.gustStrength = Math.max(0, Math.sin(state.time * 0.23) * 0.8);
+
+    const wantLit = (state.sceneMode === 'room' && !state.isPlayingGuitar);
+    const targetLit = wantLit ? 1 : 0;
+    state.cigLit += (targetLit - state.cigLit) * (1 - Math.exp(-2.2 * dt));
+
+    if (state.cigLit > 0.25 && state.guitarAnim < 0.25) {
+      state.smokeTimer += dt;
+      if (state.smokeTimer > 0.22) {
+        state.smokeTimer = 0;
+        state.smokeParticles.push({
+          x: 206,
+          y: 220,
+          vx: 1.8 + Math.random() * 2.0 + state.windowOpenProgress * 1.5,
+          vy: -7.5 - Math.random() * 3.5,
+          alpha: 0.36 * state.cigLit,
+          size: 1,
+          age: 0,
+          maxAge: 3.6 + Math.random() * 1.2
+        });
+      }
+    }
+
+    for (let i = state.smokeParticles.length - 1; i >= 0; i--) {
+      const sp = state.smokeParticles[i];
+      sp.age += dt;
+      sp.x += (sp.vx + Math.sin(state.time * 2 + sp.age * 3) * 1.6) * dt;
+      sp.y += sp.vy * dt;
+      sp.alpha *= Math.exp(-0.52 * dt);
+      if (sp.age > 1.7) sp.size = 2;
+      if (sp.age >= sp.maxAge || sp.alpha < 0.01) {
+        state.smokeParticles.splice(i, 1);
+      }
+    }
+
+    if (state.sceneMode === 'tickets') {
+      state.ticketSpawnTimer += dt;
+      if (state.ticketSpawnTimer > 0.16 && state.tickets.length < 45) {
+        state.ticketSpawnTimer = 0;
+        spawnTicket(false);
+      }
+    }
+
+    for (let i = state.tickets.length - 1; i >= 0; i--) {
+      const tk = state.tickets[i];
+      tk.life += dt;
+      tk.x += (tk.vx + Math.sin(state.time * tk.swayFreq + tk.swayPhase) * 11) * dt;
+      tk.y += tk.vy * dt;
+      tk.angle += tk.vAngle * dt;
+
+      if (state.sceneMode === 'tickets') {
+        if (tk.life < 1.0) {
+          tk.alpha = Math.min(0.95, tk.life / 1.0);
+        } else if (tk.y > 300 || tk.life > tk.maxLife - 1.5) {
+          tk.alpha -= dt * 0.65;
+        }
+      } else {
+        tk.alpha -= dt * 1.3;
+      }
+
+      if (tk.alpha <= 0 || tk.y > H + 35) {
+        state.tickets.splice(i, 1);
+      }
+    }
+
+    state.pedestrians.forEach((p) => {
+      p.x += p.speed * dt;
+      if (p.dir > 0 && p.x > winX + winW + 8) p.x = winX - 8;
+      if (p.dir < 0 && p.x < winX - 8) p.x = winX + winW + 8;
+    });
+
+    state.carTimer -= dt;
+    if (state.carTimer <= 0) {
+      state.carTimer = 5.0 + Math.random() * 7.0;
+      const dir = Math.random() > 0.5 ? 1 : -1;
+      const carColors = ['#b5892e', '#232c3d', '#3a4252', '#52292e'];
+      state.cars.push({
+        x: dir > 0 ? winX - 14 : winX + winW + 14,
+        dir,
+        speed: (30 + Math.random() * 14) * dir,
+        color: carColors[Math.floor(Math.random() * carColors.length)]
+      });
+    }
+    for (let i = state.cars.length - 1; i >= 0; i--) {
+      const c = state.cars[i];
+      c.x += c.speed * dt;
+      if (c.x < winX - 24 || c.x > winX + winW + 24) {
+        state.cars.splice(i, 1);
+      }
+    }
+
+    state.aptWindowStates.forEach((ws) => {
+      ws.flickerTimer -= dt;
+      if (ws.flickerTimer <= 0) {
+        ws.flickerTimer = 10 + Math.random() * 20;
+        if (Math.random() < 0.25) ws.lit = !ws.lit;
+      }
+    });
+  }
+
+  function loop(ts) {
+    if (!state.lastTs) state.lastTs = ts;
+    const dt = Math.min(0.05, (ts - state.lastTs) / 1000);
+    state.lastTs = ts;
+
+    update(dt);
+    renderScene();
+    requestAnimationFrame(loop);
+  }
+
+  const introOverlay = document.getElementById('intro-overlay');
+  const startBtn = document.getElementById('start-btn');
+
+  function enterExperience(e) {
+    if (e) e.stopPropagation();
+    audio.init();
+    introOverlay.classList.add('hidden');
+  }
+
+  startBtn.addEventListener('click', enterExperience);
+  introOverlay.addEventListener('click', enterExperience);
+
+  const muteBtn = document.getElementById('mute-btn');
+  const volSlider = document.getElementById('vol-slider');
+  const iconOn = document.getElementById('icon-sound-on');
+  const iconOff = document.getElementById('icon-sound-off');
+
+  muteBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!audio.started) audio.init();
+    const isMuted = audio.toggleMute();
+    iconOn.style.display = isMuted ? 'none' : 'block';
+    iconOff.style.display = isMuted ? 'block' : 'none';
+  });
+
+  volSlider.addEventListener('input', (e) => {
+    e.stopPropagation();
+    if (!audio.started) audio.init();
+    const v = parseFloat(e.target.value);
+    audio.setVolume(v);
+    if (v > 0 && audio.muted) {
+      audio.muted = false;
+      iconOn.style.display = 'block';
+      iconOff.style.display = 'none';
+    }
+  });
+
+  renderScene();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
